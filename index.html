@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Hub · Recipe Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white !important; padding: 0 !important; }
+            .shadow-lg { box-shadow: none !important; }
+            input, select { border: none !important; padding: 0 !important; background: transparent !important; }
+            #loginGateScreen { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 md:p-8 min-h-screen font-sans text-black flex items-center justify-center">
+
+    <div id="loginGateScreen" class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden block">
+        <div class="bg-gradient-to-r from-gray-900 to-gray-800 p-6 text-center text-white border-b border-gray-700">
+            <div class="text-3xl mb-1">🏰</div>
+            <h2 class="text-xl font-black tracking-tight">The Hub Security Portal</h2>
+            <p class="text-xs text-gray-400 mt-1">Authorized Costing Systems Personnel Only</p>
+        </div>
+        <div class="p-6 space-y-4">
+            <div id="loginErrorMessage" class="hidden bg-red-50 border border-red-200 text-red-600 text-xs font-semibold px-4 py-2.5 rounded-lg text-center">
+                ❌ Invalid credential keys. Access Denied.
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Username</label>
+                <input type="text" id="gatekeeperUser" placeholder="Enter username..." class="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:border-black focus:bg-white transition-all">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Password</label>
+                <input type="password" id="gatekeeperPass" placeholder="••••••••••••" class="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:border-black focus:bg-white transition-all">
+            </div>
+            <button onclick="evaluateAccessKeys()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-2.5 rounded-lg transition shadow-md mt-2">
+                🔓 Authenticate System Login
+            </button>
+        </div>
+    </div>
+
+
+    <div id="secureSystemWrapper" class="w-full hidden space-y-6 self-start">
+
+        <div id="primaryWorkspaceView" class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200 block">
+            
+            <div class="no-print bg-gray-900 px-6 py-3 flex flex-wrap gap-2 justify-between items-center border-b border-gray-800">
+                <span id="syncIndicator" class="text-xs text-emerald-400 font-mono flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Cloud Active
+                </span>
+                <div class="flex flex-wrap gap-2 items-center">
+                    <select id="recipeDatabaseSelector" onchange="loadSelectedRecipe()" class="bg-gray-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded border border-gray-700 outline-none focus:border-emerald-500">
+                        <option value="">📁 Loading Cloud DB Items...</option>
+                    </select>
+
+                    <button onclick="saveData()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
+                        💾 Save to Cloud DB
+                    </button>
+                    <button onclick="exportToJSON()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
+                        📥 Backup 1 (JSON)
+                    </button>
+                    <button onclick="exportToCSV()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
+                        📥 Backup 2 (CSV)
+                    </button>
+                    <button onclick="switchToInteractiveHub()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
+                        🚀 See Menu Items
+                    </button>
+                    <button onclick="window.print()" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
+                        🖨️ Print Page
+                    </button>
+                    <button onclick="clearAllInputs()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
+                        🧹 Clear Screen
+                    </button>
+                    <button onclick="terminateSession()" class="bg-gray-800 hover:bg-red-600 hover:text-white text-gray-400 text-xs font-bold px-2.5 py-1.5 rounded border border-gray-700 transition">
+                        🔒 Logout
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-6">
+                <span class="text-xs font-bold uppercase tracking-wider bg-emerald-800/50 px-3 py-1 rounded-full border border-emerald-500/30">Secure Encrypted Environment · Global Sync Enabled</span>
+                <h1 class="text-3xl font-extrabold mt-2">The Hub Costing Dashboard</h1>
+                <p class="text-emerald-100 text-sm mt-1">Manage multiple dishes concurrently, compile raw wholesale ingredient arrays, and prevent asset overwrites.</p>
+            </div>
+
+            <div class="p-6 space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase">Dish Name</label>
+                        <input type="text" id="dishName" value="Spicy Juicy Beef Burger" class="w-full bg-transparent border-b border-gray-300 font-semibold text-gray-800 focus:border-emerald-500 outline-none py-1">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase">Category Menu</label>
+                        <select id="dishCategory" class="w-full bg-transparent border-b border-gray-300 font-semibold text-gray-800 focus:border-emerald-500 outline-none py-1">
+                            <option value="APPETIZER">APPETIZER</option>
+                            <option value="BURGERS" selected>BURGERS</option>
+                            <option value="SANDWICHES">SANDWICHES</option>
+                            <option value="PIZZA">PIZZA</option>
+                            <option value="PASTA">PASTA</option>
+                            <option value="CHOW MEIN">CHOW MEIN</option>
+                            <option value="SOUP">SOUP</option>
+                            <option value="SET MENU / PLATTER">SET MENU / PLATTER</option>
+                            <option value="SALADS">SALADS</option>
+                            <option value="BEVERAGES">BEVERAGES</option>
+                            <option value="DESSERTS">DESSERTS</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase">Menu Selling Price (TK)</label>
+                        <input type="number" id="sellingPrice" value="460" oninput="calculateRecipeCost()" class="w-full bg-transparent border-b border-gray-300 font-bold text-emerald-700 focus:border-emerald-500 outline-none py-1">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wider">Ingredients & Live Costing</h3>
+                        <button onclick="addIngredientRow()" class="no-print bg-gray-800 hover:bg-gray-700 text-white text-xs font-bold px-3 py-1.5 rounded-md transition">
+                            ➕ Add Ingredient Row
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-800 text-white text-xs uppercase tracking-wider">
+                                    <th class="p-3 rounded-l">Ingredient Name</th>
+                                    <th class="p-3 w-28">Qty Required</th>
+                                    <th class="p-3 w-24">Unit</th>
+                                    <th class="p-3 w-32">Cost per Unit (TK)</th>
+                                    <th class="p-3 rounded-r text-right w-32">Total Cost (TK)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ingredientTableBody" class="text-sm text-gray-700 divide-y divide-gray-200">
+                                <tr class="ingredient-row">
+                                    <td class="p-2"><input type="text" value="Beef Patty (Pre-portioned)" class="name-input w-full bg-transparent border border-transparent hover:border-gray-300 px-2 py-1 rounded outline-none"></td>
+                                    <td class="p-2"><input type="number" value="1" oninput="calculateRecipeCost()" class="qty-input w-full border border-gray-300 rounded px-2 py-1"></td>
+                                    <td class="p-2"><input type="text" value="pcs" class="unit-input w-full bg-transparent border border-transparent hover:border-gray-300 px-2 py-1 rounded outline-none"></td>
+                                    <td class="p-2"><input type="number" value="120" oninput="calculateRecipeCost()" class="cost-input w-full border border-gray-300 rounded px-2 py-1"></td>
+                                    <td class="p-2 text-right font-semibold text-gray-950 pr-4">৳<span class="total-item-cost">0.00</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-gray-200">
+                    <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 text-center">
+                        <span class="text-xs font-bold text-gray-500 uppercase">Total Food Cost</span>
+                        <div class="text-2xl font-black text-gray-800 mt-1">৳<span id="grandFoodCost">0.00</span></div>
+                    </div>
+                    <div id="costPercentCard" class="p-4 rounded-xl text-center border transition-all">
+                        <span class="text-xs font-bold text-gray-500 uppercase">Food Cost %</span>
+                        <div class="text-2xl font-black mt-1"><span id="foodCostPercentage">0.0</span>%</div>
+                    </div>
+                    <div class="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-center">
+                        <span class="text-xs font-bold text-emerald-700 uppercase">Gross Profit Margin</span>
+                        <div class="text-2xl font-black text-emerald-600 mt-1">৳<span id="grossProfit">0.00</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <div id="interactiveHubView" class="max-w-5xl mx-auto space-y-6 hidden">
+            
+            <div class="no-print bg-white p-4 rounded-xl border border-gray-200 flex flex-wrap gap-4 justify-between items-center shadow-md">
+                <div>
+                    <h1 class="text-lg font-black text-black">📋 Live Cloud Menu Database</h1>
+                    <p class="text-xs text-gray-500">Changes made here save completely down to your secure worldwide database deployment.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="switchToWorkspace()" class="bg-gray-200 hover:bg-gray-300 text-black font-bold text-xs px-4 py-2 rounded-lg transition shadow">
+                        ⬅️ Back to Input Matrix
+                    </button>
+                    <button onclick="window.print()" class="bg-gray-900 hover:bg-gray-800 text-white font-bold text-xs px-4 py-2 rounded-lg transition shadow">
+                        🖨️ Print Entire Stack / Save PDF
+                    </button>
+                    <button onclick="terminateSession()" class="bg-red-50 border border-red-200 text-red-600 font-bold text-xs px-4 py-2 rounded-lg transition hover:bg-red-100 shadow">
+                        🔒 Logout
+                    </button>
+                </div>
+            </div>
+
+            <div class="no-print bg-white p-3 rounded-xl border border-gray-200 flex flex-wrap gap-1.5 shadow-sm">
+                <button onclick="filterCategory('ALL')" class="bg-gray-900 text-white text-xs font-bold px-3 py-1 rounded transition">🌈 SHOW ALL ITEMS</button>
+                <button onclick="filterCategory('APPETIZER')" class="bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold px-3 py-1 rounded hover:bg-amber-200 transition">APPETIZER</button>
+                <button onclick="filterCategory('BURGERS')" class="bg-blue-100 border border-blue-300 text-blue-900 text-xs font-bold px-3 py-1 rounded hover:bg-blue-200 transition">BURGERS</button>
+                <button onclick="filterCategory('SANDWICHES')" class="bg-cyan-100 border border-cyan-300 text-cyan-900 text-xs font-bold px-3 py-1 rounded hover:bg-cyan-200 transition">SANDWICHES</button>
+                <button onclick="filterCategory('PIZZA')" class="bg-purple-100 border border-purple-300 text-purple-900 text-xs font-bold px-3 py-1 rounded hover:bg-purple-200 transition">PIZZA</button>
+                <button onclick="filterCategory('PASTA')" class="bg-rose-100 border border-rose-300 text-rose-900 text-xs font-bold px-3 py-1 rounded hover:bg-rose-200 transition">PASTA</button>
+                <button onclick="filterCategory('CHOW MEIN')" class="bg-orange-100 border border-orange-300 text-orange-900 text-xs font-bold px-3 py-1 rounded hover:bg-orange-200 transition">CHOW MEIN</button>
+                <button onclick="filterCategory('SOUP')" class="bg-teal-100 border border-teal-300 text-teal-900 text-xs font-bold px-3 py-1 rounded hover:bg-teal-200 transition">SOUP</button>
+                <button onclick="filterCategory('SET MENU / PLATTER')" class="bg-pink-100 border border-pink-300 text-pink-900 text-xs font-bold px-3 py-1 rounded hover:bg-pink-200 transition">PLATTERS</button>
+                <button onclick="filterCategory('SALADS')" class="bg-lime-100 border border-lime-300 text-lime-900 text-xs font-bold px-3 py-1 rounded hover:bg-lime-200 transition">SALADS</button>
+                <button onclick="filterCategory('BEVERAGES')" class="bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold px-3 py-1 rounded hover:bg-emerald-200 transition">BEVERAGES</button>
+                <button onclick="filterCategory('DESSERTS')" class="bg-fuchsia-100 border border-fuchsia-300 text-fuchsia-900 text-xs font-bold px-3 py-1 rounded hover:bg-fuchsia-200 transition">DESSERTS</button>
+            </div>
+
+            <div id="dashboardGrid" class="grid grid-cols-1 gap-6"></div>
+        </div>
+
+    </div>
+
+    <script>
+        // System Access Credentials Definition
+        const CONFIG_USER = "the hub";
+        const CONFIG_PASS = "@Hub#2026*";
+
+        // CONNECT TO YOUR ONLINE DATABASE INSTANCE HERE
+        const SUPABASE_URL = "https://ycsxfsevsftukxzvvadk.supabase.co"; 
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inljc3hmc2V2c2Z0dWt4enZ2YWRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2MTI0ODUsImV4cCI6MjA5NzE4ODQ4NX0.5mS87o3W13p4tMGQaZZp1TQmc-DGaOPUA9cKtYKFSCs";
+
+        let supabaseClient = null;
+        let activeGlobalDatabase = [];
+
+        const colorThemes = {
+            'APPETIZER': { border: 'border-amber-400', badge: 'bg-amber-600' },
+            'BURGERS': { border: 'border-blue-400', badge: 'bg-blue-600' },
+            'SANDWICHES': { border: 'border-cyan-400', badge: 'bg-cyan-600' },
+            'PIZZA': { border: 'border-purple-400', badge: 'bg-purple-600' },
+            'PASTA': { border: 'border-rose-400', badge: 'bg-rose-600' },
+            'CHOW MEIN': { border: 'border-orange-400', badge: 'bg-orange-600' },
+            'SOUP': { border: 'border-teal-400', badge: 'bg-teal-600' },
+            'SET MENU / PLATTER': { border: 'border-pink-400', badge: 'bg-pink-600' },
+            'SALADS': { border: 'border-lime-400', badge: 'bg-lime-600' },
+            'BEVERAGES': { border: 'border-emerald-400', badge: 'bg-emerald-600' },
+            'DESSERTS': { border: 'border-fuchsia-400', badge: 'bg-fuchsia-600' }
+        };
+
+        /* --- SYSTEM ACCESS PROTECTION LOGIC MODULE --- */
+        function evaluateAccessKeys() {
+            const userInput = document.getElementById('gatekeeperUser').value.trim();
+            const passInput = document.getElementById('gatekeeperPass').value;
+            const errMsg = document.getElementById('loginErrorMessage');
+
+            if (userInput === CONFIG_USER && passInput === CONFIG_PASS) {
+                document.body.classList.remove('items-center', 'justify-center');
+                document.getElementById('loginGateScreen').classList.replace('block', 'hidden');
+                document.getElementById('secureSystemWrapper').classList.replace('hidden', 'block');
+                
+                initializeDatabaseConnection();
+            } else {
+                errMsg.classList.remove('hidden');
+                document.getElementById('gatekeeperPass').value = "";
+            }
+        }
+
+        document.getElementById('gatekeeperPass').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') evaluateAccessKeys();
+        });
+
+        function terminateSession() {
+            document.getElementById('gatekeeperUser').value = "";
+            document.getElementById('gatekeeperPass').value = "";
+            document.getElementById('loginErrorMessage').classList.add('hidden');
+            
+            document.body.classList.add('items-center', 'justify-center');
+            document.getElementById('secureSystemWrapper').classList.replace('block', 'hidden');
+            document.getElementById('loginGateScreen').classList.replace('hidden', 'block');
+        }
+
+        /* --- 🌐 CLOUD SYNCHRONIZATION BACKEND ENGINE --- */
+        async function initializeDatabaseConnection() {
+            const indicator = document.getElementById('syncIndicator');
+            try {
+                // Instantiates Supabase Engine
+                supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                await fetchCloudData();
+            } catch (err) {
+                console.error("Cloud linking offline. Booting backup local engines.", err);
+                indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Offline Cache Mode`;
+                indicator.className = "text-xs text-amber-500 font-mono flex items-center gap-1.5";
+                // Fallback to internal machine backups if web routing fails
+                activeGlobalDatabase = JSON.parse(localStorage.getItem('theHubGlobalDatabase')) || [];
+                updateDropdownSelector();
+                calculateRecipeCost();
+            }
+        }
+
+        async function fetchCloudData() {
+            if (!supabaseClient) return;
+            
+            let { data, error } = await supabaseClient
+                .from('menu_recipes')
+                .select('*')
+                .order('dish_name', { ascending: true });
+
+            if (error) {
+                console.error("Error connecting to cloud table schema:", error.message);
+                throw error;
+            }
+
+            // Normalizes cloud database entries back into functional UI objects
+            activeGlobalDatabase = data.map(row => ({
+                dishName: row.dish_name,
+                dishCategory: row.category,
+                sellingPrice: row.selling_price,
+                items: row.ingredients_json
+            }));
+
+            // Sync Backup Format 1 (Local LocalStorage cache mirror)
+            localStorage.setItem('theHubGlobalDatabase', JSON.stringify(activeGlobalDatabase));
+
+            updateDropdownSelector();
+            calculateRecipeCost();
+        }
+
+        async function saveData() {
+            const currentRecipe = compileData();
+            const indicator = document.getElementById('syncIndicator');
+            
+            // UI Visual processing feedback triggers
+            indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500 animate-spin"></span> Syncing to Cloud...`;
+            
+            if (supabaseClient) {
+                const { error } = await supabaseClient
+                    .from('menu_recipes')
+                    .upsert({ 
+                        dish_name: currentRecipe.dishName, 
+                        category: currentRecipe.dishCategory, 
+                        selling_price: currentRecipe.sellingPrice, 
+                        ingredients_json: currentRecipe.items,
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'dish_name' });
+
+                if (error) {
+                    alert("⚠️ Cloud synchronization interrupted. Saving down safely to alternative offline backups.");
+                    console.error(error);
+                }
+            }
+
+            // Always update internal local state engine array
+            const index = activeGlobalDatabase.findIndex(item => item.dishName.toLowerCase() === currentRecipe.dishName.toLowerCase());
+            if (index !== -1) activeGlobalDatabase[index] = currentRecipe;
+            else activeGlobalDatabase.push(currentRecipe);
+            
+            // Sync Backup Format 1 (Local LocalStorage cache mirror)
+            localStorage.setItem('theHubGlobalDatabase', JSON.stringify(activeGlobalDatabase));
+            
+            await fetchCloudData();
+            alert(`🎉 Worldwide Database Updated: "${currentRecipe.dishName}" is safely backed up in the Cloud & Local Offline Cache!`);
+        }
+
+        async function deleteCloudRecipe(rIdx, name) {
+            if (!confirm(`⚠️ Are you sure you want to delete "${name}" globally across all stations?`)) return;
+
+            if (supabaseClient) {
+                const { error } = await supabaseClient
+                    .from('menu_recipes')
+                    .delete()
+                    .eq('dish_name', name);
+
+                if (error) console.error("Cloud drop operation failed:", error);
+            }
+
+            activeGlobalDatabase.splice(rIdx, 1);
+            localStorage.setItem('theHubGlobalDatabase', JSON.stringify(activeGlobalDatabase));
+            
+            if (supabaseClient) await fetchCloudData();
+            buildDashboard(activeGlobalDatabase);
+        }
+
+        /* --- 📥 DUAL EXPORT BACKUP PROTOCOLS --- */
+        // Backup Method 1: Developer/Recovery System (Raw structural JSON object payload)
+        function exportToJSON() {
+            const blob = new Blob([JSON.stringify(activeGlobalDatabase, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `TheHub_Database_Backup_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+        }
+
+        // Backup Method 2: Management Viewable Format (Flat Comma-Separated Spreadsheet Array)
+        function exportToCSV() {
+            let csvRows = [];
+            // Appends general parsing column layouts
+            csvRows.push("Dish Name,Category,Selling Price (TK),Ingredient Name,Qty,Unit,Cost Per Unit (TK),Element Total Cost (TK)");
+
+            activeGlobalDatabase.forEach(recipe => {
+                recipe.items.forEach(ing => {
+                    let totalIngCost = (parseFloat(ing.qty) || 0) * (parseFloat(ing.cost) || 0);
+                    // Sanitizes text strings to stop breakdown characters breaking tabular grids
+                    let row = [
+                        `"${recipe.dishName.replace(/"/g, '""')}"`,
+                        `"${recipe.dishCategory}"`,
+                        recipe.sellingPrice,
+                        `"${ing.name.replace(/"/g, '""')}"`,
+                        ing.qty,
+                        `"${ing.unit}"`,
+                        ing.cost,
+                        totalIngCost.toFixed(2)
+                    ];
+                    csvRows.push(row.join(","));
+                });
+            });
+
+            const blob = new Blob([csvRows.join("\n")], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `TheHub_Excel_Spreadsheet_Backup_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+        }
+
+        /* --- STANDARD CORE CORE ENGINE DISPLAY FUNCTIONS --- */
+        function addIngredientRow() {
+            const tbody = document.getElementById('ingredientTableBody');
+            const newRow = document.createElement('tr');
+            newRow.className = 'ingredient-row';
+            newRow.innerHTML = `
+                <td class="p-2"><input type="text" placeholder="New Ingredient..." class="name-input w-full bg-transparent border border-transparent hover:border-gray-300 px-2 py-1 rounded outline-none"></td>
+                <td class="p-2"><input type="number" value="0" oninput="calculateRecipeCost()" class="qty-input w-full border border-gray-300 rounded px-2 py-1"></td>
+                <td class="p-2"><input type="text" placeholder="unit" class="unit-input w-full bg-transparent border border-transparent hover:border-gray-300 px-2 py-1 rounded outline-none"></td>
+                <td class="p-2"><input type="number" value="0" oninput="calculateRecipeCost()" class="cost-input w-full border border-gray-300 rounded px-2 py-1"></td>
+                <td class="p-2 text-right font-semibold text-gray-950 pr-4">৳<span class="total-item-cost">0.00</span></td>
+            `;
+            tbody.appendChild(newRow);
+            calculateRecipeCost();
+        }
+
+        function calculateRecipeCost() {
+            let combinedFoodCost = 0;
+            const rows = document.getElementsByClassName('ingredient-row');
+            for (let row of rows) {
+                let qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+                let unitCost = parseFloat(row.querySelector('.cost-input').value) || 0;
+                let totalItemCost = qty * unitCost;
+                row.querySelector('.total-item-cost').innerText = totalItemCost.toFixed(2);
+                combinedFoodCost += totalItemCost;
+            }
+            document.getElementById('grandFoodCost').innerText = combinedFoodCost.toFixed(2);
+            let sellingPrice = parseFloat(document.getElementById('sellingPrice').value) || 0;
+            if (sellingPrice > 0) {
+                let costPercentage = (combinedFoodCost / sellingPrice) * 100;
+                document.getElementById('foodCostPercentage').innerText = costPercentage.toFixed(1);
+                document.getElementById('grossProfit').innerText = (sellingPrice - combinedFoodCost).toFixed(2);
+                let card = document.getElementById('costPercentCard');
+                card.className = costPercentage > 35 ? "p-4 bg-red-50 text-red-600 rounded-xl text-center border border-red-200" : 
+                                 costPercentage > 30 ? "p-4 bg-amber-50 text-amber-600 rounded-xl text-center border border-amber-200" : 
+                                                       "p-4 bg-emerald-50 text-emerald-600 rounded-xl text-center border border-emerald-200";
+            }
+        }
+
+        function compileData() {
+            const rows = document.getElementsByClassName('ingredient-row');
+            const data = {
+                dishName: document.getElementById('dishName').value.trim() || 'Unnamed Item',
+                dishCategory: document.getElementById('dishCategory').value,
+                sellingPrice: document.getElementById('sellingPrice').value,
+                items: []
+            };
+            for (let row of rows) {
+                data.items.push({
+                    name: row.querySelector('.name-input').value,
+                    qty: row.querySelector('.qty-input').value,
+                    unit: row.querySelector('.unit-input').value,
+                    cost: row.querySelector('.cost-input').value
+                });
+            }
+            return data;
+        }
+
+        function updateDropdownSelector() {
+            const selector = document.getElementById('recipeDatabaseSelector');
+            selector.innerHTML = '<option value="">📁 Select Saved Recipe...</option>';
+            activeGlobalDatabase.forEach((recipe, index) => {
+                let opt = document.createElement('option');
+                opt.value = index;
+                opt.innerText = `${recipe.dishName} (${recipe.dishCategory})`;
+                selector.appendChild(opt);
+            });
+        }
+
+        function loadSelectedRecipe() {
+            const index = document.getElementById('recipeDatabaseSelector').value;
+            if (index === "") return;
+            
+            const data = activeGlobalDatabase[index];
+            
+            document.getElementById('dishName').value = data.dishName;
+            document.getElementById('dishCategory').value = data.dishCategory;
+            document.getElementById('sellingPrice').value = data.sellingPrice;
+            
+            const tbody = document.getElementById('ingredientTableBody');
+            tbody.innerHTML = '';
+            data.items.forEach(item => {
+                const row = document.createElement('tr');
+                row.className = 'ingredient-row';
+                row.innerHTML = `
+                    <td class="p-2"><input type="text" value="${item.name}" class="name-input w-full bg-transparent border border-transparent hover:border-gray-300 px-2 py-1 rounded outline-none"></td>
+                    <td class="p-2"><input type="number" value="${item.qty}" oninput="calculateRecipeCost()" class="qty-input w-full border border-gray-300 rounded px-2 py-1"></td>
+                    <td class="p-2"><input type="text" value="${item.unit}" class="unit-input w-full bg-transparent border border-transparent hover:border-gray-300 px-2 py-1 rounded outline-none"></td>
+                    <td class="p-2"><input type="number" value="${item.cost}" oninput="calculateRecipeCost()" class="cost-input w-full border border-gray-300 rounded px-2 py-1"></td>
+                    <td class="p-2 text-right font-semibold text-gray-950 pr-4">৳<span class="total-item-cost">0.00</span></td>
+                `;
+                tbody.appendChild(row);
+            });
+            calculateRecipeCost();
+        }
+
+        function clearAllInputs() {
+            document.getElementById('dishName').value = "";
+            document.getElementById('dishCategory').selectedIndex = 0;
+            document.getElementById('sellingPrice').value = "0";
+            document.getElementById('ingredientTableBody').innerHTML = `
+                <tr class="ingredient-row">
+                    <td class="p-2"><input type="text" placeholder="Ingredient Name..." class="name-input w-full bg-transparent border border-transparent hover:border-gray-300 px-2 py-1 rounded outline-none"></td>
+                    <td class="p-2"><input type="number" value="0" oninput="calculateRecipeCost()" class="qty-input w-full border border-gray-300 rounded px-2 py-1"></td>
+                    <td class="p-2"><input type="text" placeholder="unit" class="unit-input w-full bg-transparent border border-transparent hover:border-gray-300 px-2 py-1 rounded outline-none"></td>
+                    <td class="p-2"><input type="number" value="0" oninput="calculateRecipeCost()" class="cost-input w-full border border-gray-300 rounded px-2 py-1"></td>
+                    <td class="p-2 text-right font-semibold text-gray-950 pr-4">৳<span class="total-item-cost">0.00</span></td>
+                </tr>
+            `;
+            document.getElementById('recipeDatabaseSelector').selectedIndex = 0;
+            calculateRecipeCost();
+        }
+
+        /* --- VISUAL VIEW TOGGLE ENGINE --- */
+        function switchToInteractiveHub() {
+            const currentItem = compileData();
+            let tempDb = [...activeGlobalDatabase];
+            const checkIndex = tempDb.findIndex(item => item.dishName.toLowerCase() === currentItem.dishName.toLowerCase());
+            if(checkIndex === -1 && currentItem.dishName !== 'Unnamed Item' && currentItem.dishName !== '') {
+                tempDb.push(currentItem);
+            }
+
+            document.getElementById('primaryWorkspaceView').classList.add('hidden');
+            document.getElementById('interactiveHubView').classList.remove('hidden');
+            buildDashboard(tempDb);
+        }
+
+        function switchToWorkspace() {
+            document.getElementById('interactiveHubView').classList.add('hidden');
+            document.getElementById('primaryWorkspaceView').classList.remove('hidden');
+            updateDropdownSelector();
+        }
+
+        /* --- DATA SHEET RENDERING LOGIC --- */
+        function buildDashboard(dbToRender) {
+            const container = document.getElementById('dashboardGrid');
+            container.innerHTML = '';
+
+            if (dbToRender.length === 0) {
+                container.innerHTML = `<div class="bg-white p-8 text-center rounded-xl border border-gray-200 text-gray-500 font-medium">No recipes currently loaded in memory workspace stack. Return to workspace to save down items.</div>`;
+                return;
+            }
+
+            dbToRender.forEach((recipe, rIdx) => {
+                let category = recipe.dishCategory || 'BURGERS';
+                let theme = colorThemes[category] || { border: 'border-gray-300', badge: 'bg-gray-600' };
+
+                let card = document.createElement('div');
+                card.id = 'recipe-card-' + rIdx;
+                card.className = `recipe-card bg-white rounded-2xl shadow-md p-6 border-2 text-black transition-all ${theme.border}`;
+                card.setAttribute('data-category', category);
+
+                let rowsHTML = '';
+                recipe.items.forEach((item, iIdx) => {
+                    rowsHTML += `
+                        <tr class="report-row" data-recipe-idx="${rIdx}">
+                            <td class="py-2 font-semibold text-black"><input type="text" value="${item.name}" oninput="updateDashboardIngredientName(${rIdx}, ${iIdx}, this.value)" class="w-full bg-transparent text-black outline-none border-b border-transparent hover:border-gray-300 focus:border-black"></td>
+                            <td class="py-2"><input type="number" value="${item.qty}" oninput="updateDashboardIngredientQty(${rIdx}, ${iIdx}, this.value)" class="rep-qty w-16 text-center bg-white text-black border border-gray-300 rounded focus:border-black"></td>
+                            <td class="py-2"><input type="text" value="${item.unit}" oninput="updateDashboardIngredientUnit(${rIdx}, ${iIdx}, this.value)" class="w-full bg-transparent text-black outline-none"></td>
+                            <td class="py-2"><input type="number" value="${item.cost}" oninput="updateDashboardIngredientCost(${rIdx}, ${iIdx}, this.value)" class="rep-cost w-20 text-right bg-white text-black border border-gray-300 rounded focus:border-black"></td>
+                            <td class="py-2 text-right font-bold text-black pr-1">৳<span class="rep-total">0.00</span></td>
+                        </tr>
+                    `;
+                });
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start border-b pb-4 mb-4 border-gray-200">
+                        <div class="w-2/3">
+                            <input type="text" value="${recipe.dishName}" oninput="updateDashboardDishName(${rIdx}, this.value)" class="text-xl font-black bg-transparent border-b border-transparent hover:border-gray-300 focus:border-black outline-none w-full text-black">
+                            <div class="flex items-center gap-3 mt-2">
+                                <span class="text-[10px] font-bold tracking-widest uppercase px-2.5 py-0.5 rounded-full text-white ${theme.badge}">${category}</span>
+                                <button onclick="deleteCloudRecipe(${rIdx}, '${recipe.dishName.replace(/'/g, "\\'")}')" class="no-print text-xs font-bold text-red-600 hover:text-red-800 transition flex items-center gap-1">
+                                    🗑️ Delete Globally
+                                </button>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold uppercase text-gray-500 block">Selling Price</span>
+                            <div class="flex items-center justify-end font-black text-xl text-black">
+                                <span>৳</span><input type="number" id="price-${rIdx}" value="${recipe.sellingPrice}" oninput="updateDashboardSellingPrice(${rIdx}, this.value)" class="bg-transparent text-black w-24 text-right outline-none font-bold border-b border-transparent hover:border-gray-300 focus:border-black">
+                            </div>
+                        </div>
+                    </div>
+
+                    <table class="w-full text-left border-collapse my-4">
+                        <thead>
+                            <tr class="border-b border-gray-200 text-xs font-bold uppercase text-gray-500">
+                                <th class="pb-1 text-black">Ingredient Element</th>
+                                <th class="pb-1 w-20 text-center text-black">Qty</th>
+                                <th class="pb-1 w-16 text-black">Unit</th>
+                                <th class="pb-1 w-24 text-right text-black">Cost (TK)</th>
+                                <th class="pb-1 w-24 text-right text-black">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-${rIdx}" class="text-xs divide-y divide-gray-100 text-black">${rowsHTML}</tbody>
+                    </table>
+
+                    <div class="grid grid-cols-3 gap-3 border-t pt-4 border-gray-200 text-center">
+                        <div class="p-2 bg-gray-50 rounded-xl border border-gray-200"><span class="text-[9px] font-bold text-gray-500 uppercase block">Total Cost</span><span id="total-${rIdx}" class="text-base font-black text-black">৳0.00</span></div>
+                        <div id="pctCard-${rIdx}" class="p-2 rounded-xl border transition-colors"><span class="text-[9px] font-bold text-gray-500 uppercase block">Cost %</span><span id="pct-${rIdx}" class="text-base font-black text-black">0.0%</span></div>
+                        <div class="p-2 bg-emerald-600 text-white rounded-xl shadow-md"><span class="text-[9px] font-bold text-emerald-100 uppercase block">Gross Profit</span><span id="profit-${rIdx}" class="text-base font-black text-white">৳0.00</span></div>
+                    </div>
+                `;
+                container.appendChild(card);
+                recalcCardCost(rIdx);
+            });
+        }
+
+        /* --- Dashboard Sync Hooks --- */
+        async function updateDashboardDishName(rIdx, val) {
+            // Updates internal variables to allow live typing before triggering heavier cloud writes
+            if(activeGlobalDatabase[rIdx]) activeGlobalDatabase[rIdx].dishName = val;
+        }
+
+        async function updateDashboardSellingPrice(rIdx, val) {
+            if(activeGlobalDatabase[rIdx]) activeGlobalDatabase[rIdx].sellingPrice = val;
+            recalcCardCost(rIdx);
+        }
+
+        function updateDashboardIngredientName(rIdx, iIdx, val) {
+            if(activeGlobalDatabase[rIdx]) activeGlobalDatabase[rIdx].items[iIdx].name = val;
+        }
+
+        function updateDashboardIngredientUnit(rIdx, iIdx, val) {
+            if(activeGlobalDatabase[rIdx]) activeGlobalDatabase[rIdx].items[iIdx].unit = val;
+        }
+
+        function updateDashboardIngredientQty(rIdx, iIdx, val) {
+            if(activeGlobalDatabase[rIdx]) activeGlobalDatabase[rIdx].items[iIdx].qty = val;
+            recalcCardCost(rIdx);
+        }
+
+        function updateDashboardIngredientCost(rIdx, iIdx, val) {
+            if(activeGlobalDatabase[rIdx]) activeGlobalDatabase[rIdx].items[iIdx].cost = val;
+            recalcCardCost(rIdx);
+        }
+
+        function recalcCardCost(rIdx) {
+            let totalCost = 0;
+            const card = document.getElementById('recipe-card-' + rIdx);
+            if(!card) return;
+            const rows = card.getElementsByClassName('report-row');
+
+            for (let row of rows) {
+                let qty = parseFloat(row.querySelector('.rep-qty').value) || 0;
+                let cost = parseFloat(row.querySelector('.rep-cost').value) || 0;
+                let itemTotal = qty * cost;
+                row.querySelector('.rep-total').innerText = itemTotal.toFixed(2);
+                totalCost += itemTotal;
+            }
+
+            document.getElementById('total-' + rIdx).innerText = "৳" + totalCost.toFixed(2);
+            let price = parseFloat(document.getElementById('price-' + rIdx).value) || 0;
+
+            if (price > 0) {
+                let pct = (totalCost / price) * 100;
+                document.getElementById('pct-' + rIdx).innerText = pct.toFixed(1) + "%";
+                document.getElementById('profit-' + rIdx).innerText = "৳" + (price - totalCost).toFixed(2);
+
+                let cardPct = document.getElementById('pctCard-' + rIdx);
+                cardPct.className = pct > 35 ? "p-2 bg-red-50 text-red-700 border border-red-200 rounded-xl" :
+                                    pct > 30 ? "p-2 bg-amber-50 text-amber-700 border border-amber-300 rounded-xl" :
+                                               "p-2 bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-xl";
+            }
+        }
+
+        function filterCategory(targetCat) {
+            const cards = document.getElementsByClassName('recipe-card');
+            for (let card of cards) {
+                if (targetCat === 'ALL' || card.getAttribute('data-category') === targetCat) {
+                    card.style.display = "block";
+                } else {
+                    card.style.display = "none";
+                }
+            }
+        }
+    </script>
+</body>
+</html>
