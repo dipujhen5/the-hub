@@ -57,7 +57,7 @@
                     </select>
 
                     <button onclick="saveData()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
-                        💾 Save to Cloud DB
+                        💾 Save As New / Update Cloud
                     </button>
                     <button onclick="exportToJSON()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
                         📥 Backup 1 (JSON)
@@ -72,7 +72,7 @@
                         🖨️ Print Page
                     </button>
                     <button onclick="clearAllInputs()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded transition shadow">
-                        🧹 Clear Screen
+                        🧹 Clear Screen / New Item
                     </button>
                     <button onclick="terminateSession()" class="bg-gray-800 hover:bg-red-600 hover:text-white text-gray-400 text-xs font-bold px-2.5 py-1.5 rounded border border-gray-700 transition">
                         🔒 Logout
@@ -265,14 +265,12 @@
         async function initializeDatabaseConnection() {
             const indicator = document.getElementById('syncIndicator');
             try {
-                // Instantiates Supabase Engine
                 supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
                 await fetchCloudData();
             } catch (err) {
                 console.error("Cloud linking offline. Booting backup local engines.", err);
                 indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Offline Cache Mode`;
                 indicator.className = "text-xs text-amber-500 font-mono flex items-center gap-1.5";
-                // Fallback to internal machine backups if web routing fails
                 activeGlobalDatabase = JSON.parse(localStorage.getItem('theHubGlobalDatabase')) || [];
                 updateDropdownSelector();
                 calculateRecipeCost();
@@ -292,7 +290,6 @@
                 throw error;
             }
 
-            // Normalizes cloud database entries back into functional UI objects
             activeGlobalDatabase = data.map(row => ({
                 dishName: row.dish_name,
                 dishCategory: row.category,
@@ -300,18 +297,19 @@
                 items: row.ingredients_json
             }));
 
-            // Sync Backup Format 1 (Local LocalStorage cache mirror)
             localStorage.setItem('theHubGlobalDatabase', JSON.stringify(activeGlobalDatabase));
-
             updateDropdownSelector();
             calculateRecipeCost();
         }
 
         async function saveData() {
             const currentRecipe = compileData();
+            if(!currentRecipe.dishName || currentRecipe.dishName === "Unnamed Item") {
+                alert("⚠️ Please provide a valid unique Dish Name before saving.");
+                return;
+            }
+
             const indicator = document.getElementById('syncIndicator');
-            
-            // UI Visual processing feedback triggers
             indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500 animate-spin"></span> Syncing to Cloud...`;
             
             if (supabaseClient) {
@@ -331,16 +329,15 @@
                 }
             }
 
-            // Always update internal local state engine array
-            const index = activeGlobalDatabase.findIndex(item => item.dishName.toLowerCase() === currentRecipe.dishName.toLowerCase());
+            // Corrected: Exact name comparison prevents index collision crashes or unintentional deletions
+            const index = activeGlobalDatabase.findIndex(item => item.dishName === currentRecipe.dishName);
             if (index !== -1) activeGlobalDatabase[index] = currentRecipe;
             else activeGlobalDatabase.push(currentRecipe);
             
-            // Sync Backup Format 1 (Local LocalStorage cache mirror)
             localStorage.setItem('theHubGlobalDatabase', JSON.stringify(activeGlobalDatabase));
             
             await fetchCloudData();
-            alert(`🎉 Worldwide Database Updated: "${currentRecipe.dishName}" is safely backed up in the Cloud & Local Offline Cache!`);
+            alert(`🎉 Success: "${currentRecipe.dishName}" saved into your infinite database layer!`);
         }
 
         async function deleteCloudRecipe(rIdx, name) {
@@ -363,7 +360,6 @@
         }
 
         /* --- 📥 DUAL EXPORT BACKUP PROTOCOLS --- */
-        // Backup Method 1: Developer/Recovery System (Raw structural JSON object payload)
         function exportToJSON() {
             const blob = new Blob([JSON.stringify(activeGlobalDatabase, null, 2)], { type: 'application/json' });
             const a = document.createElement('a');
@@ -372,16 +368,13 @@
             a.click();
         }
 
-        // Backup Method 2: Management Viewable Format (Flat Comma-Separated Spreadsheet Array)
         function exportToCSV() {
             let csvRows = [];
-            // Appends general parsing column layouts
             csvRows.push("Dish Name,Category,Selling Price (TK),Ingredient Name,Qty,Unit,Cost Per Unit (TK),Element Total Cost (TK)");
 
             activeGlobalDatabase.forEach(recipe => {
                 recipe.items.forEach(ing => {
                     let totalIngCost = (parseFloat(ing.qty) || 0) * (parseFloat(ing.cost) || 0);
-                    // Sanitizes text strings to stop breakdown characters breaking tabular grids
                     let row = [
                         `"${recipe.dishName.replace(/"/g, '""')}"`,
                         `"${recipe.dishCategory}"`,
@@ -518,16 +511,9 @@
 
         /* --- VISUAL VIEW TOGGLE ENGINE --- */
         function switchToInteractiveHub() {
-            const currentItem = compileData();
-            let tempDb = [...activeGlobalDatabase];
-            const checkIndex = tempDb.findIndex(item => item.dishName.toLowerCase() === currentItem.dishName.toLowerCase());
-            if(checkIndex === -1 && currentItem.dishName !== 'Unnamed Item' && currentItem.dishName !== '') {
-                tempDb.push(currentItem);
-            }
-
             document.getElementById('primaryWorkspaceView').classList.add('hidden');
             document.getElementById('interactiveHubView').classList.remove('hidden');
-            buildDashboard(tempDb);
+            buildDashboard(activeGlobalDatabase);
         }
 
         function switchToWorkspace() {
@@ -611,13 +597,12 @@
             });
         }
 
-        /* --- Dashboard Sync Hooks --- */
-        async function updateDashboardDishName(rIdx, val) {
-            // Updates internal variables to allow live typing before triggering heavier cloud writes
+        /* --- Dashboard Hooks --- */
+        function updateDashboardDishName(rIdx, val) {
             if(activeGlobalDatabase[rIdx]) activeGlobalDatabase[rIdx].dishName = val;
         }
 
-        async function updateDashboardSellingPrice(rIdx, val) {
+        function updateDashboardSellingPrice(rIdx, val) {
             if(activeGlobalDatabase[rIdx]) activeGlobalDatabase[rIdx].sellingPrice = val;
             recalcCardCost(rIdx);
         }
